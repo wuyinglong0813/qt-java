@@ -1,0 +1,28 @@
+id: rsi14_close
+version: 1.0.0
+category: price_volume
+description: |
+  14 日相对强弱指标（Wilder RSI），值域 [0, 100]，刻画短期超买/超卖与动量强度。
+  公式：RSI = 100 - 100 / (1 + RS)，其中 RS = 平均上涨幅度 / 平均下跌幅度。
+owner: quant-team
+status: draft
+inputs:
+  data_sources:
+    - market.daily_bar
+  fields:
+    - close
+window: 14d
+refresh_freq: daily
+compute_cost: low
+pit_safe: true
+null_policy: drop
+economic_logic: |
+  RSI 用以衡量价格变化的速度而非方向本身，常被用作超买/超卖逆向信号
+  （RSI > 70 超买、RSI < 30 超卖）。在国内 A 股的实证研究中，对 5-20 日级别的
+  反转交易有一定预测力，但单独使用易在强趋势行情中失效，需与趋势因子组合。
+implementation:
+  language: java
+  class_ref: com.quantumtrade.factor.impl.Rsi14CloseFactor
+tags: [momentum, oscillator, daily]
+created_at: 2026-05-25
+updated_at: 2026-05-25

@@ -1,0 +1,29 @@
+spring:
+  sql:
+    init:
+      mode: always
+      schema-locations: classpath:schema.sql
+
+qt:
+  strategy:
+    mysql:
+      url: jdbc:h2:mem:qt_strategy;MODE=MySQL;DB_CLOSE_DELAY=-1;DATABASE_TO_LOWER=TRUE
+      user: sa
+      password:
+      pool-size: 2
+    factor:
+      base-url: http://localhost:3082
+    data-adapter:
+      base-url: http://localhost:4081
+    inference:
+      enabled: false
+      base-url: http://localhost:4080
+      llm-explain-enabled: true
+    generate:
+      mode: llm
+      strategy-id: llm_sentiment_v1
+    kafka:
+      enabled: false
+      bootstrap-servers: localhost:9092
+      factor-computed-topic: factor.computed.v1
+      consumer-group: strategy-service-test

@@ -1,0 +1,28 @@
+id: news_sentiment_24h
+version: 1.0.0
+category: sentiment
+description: 过去 24 小时内与标的相关的新闻情感得分加权平均（NLP 模型输出），范围 [-1, 1]。
+owner: ai-team
+status: draft
+inputs:
+  data_sources:
+    - intel.news
+  fields:
+    - title
+    - summary
+    - related_symbols
+    - observable_epoch_ms
+window: 24h
+refresh_freq: event_driven
+compute_cost: medium
+pit_safe: true
+null_policy: zero
+economic_logic: |
+  舆情情感是投资者情绪与预期的高频代理变量，对短期价格冲击具有领先性。
+  使用事件可观测时间而非发生时间，确保 PIT 一致。需做去重、媒体权威度加权以减少噪声放大效应。
+implementation:
+  language: python
+  class_ref: factor_py.impl.sentiment.NewsSentiment24hFactor
+tags: [sentiment, nlp, event_driven]
+created_at: 2026-05-25
+updated_at: 2026-05-25

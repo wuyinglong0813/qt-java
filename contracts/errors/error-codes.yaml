@@ -1,0 +1,155 @@
+version: 1
+description: |
+  全局错误码字典。两端通过代码生成器读取，禁止业务代码硬编码字符串。
+  
+  命名规约：
+  - SUCCESS：成功
+  - {DOMAIN}_{CATEGORY}_{NAME}：业务错误，DOMAIN 大写，CATEGORY 表示子域
+  - SYS_{NAME}：系统级错误
+  - EXT_{PROVIDER}_{NAME}：外部依赖错误
+  
+  level 字段：INFO / WARN / ERROR / FATAL
+  retryable：是否可重试，调用方判断使用
+
+codes:
+  - code: SUCCESS
+    httpStatus: 200
+    level: INFO
+    retryable: false
+    message: "操作成功"
+
+  # ---- 系统级 ----
+  - code: SYS_INTERNAL_ERROR
+    httpStatus: 500
+    level: ERROR
+    retryable: false
+    message: "系统内部错误"
+  - code: SYS_TIMEOUT
+    httpStatus: 504
+    level: ERROR
+    retryable: true
+    message: "请求超时"
+  - code: SYS_RATE_LIMITED
+    httpStatus: 429
+    level: WARN
+    retryable: true
+    message: "请求频率超限"
+  - code: SYS_PARAM_INVALID
+    httpStatus: 400
+    level: WARN
+    retryable: false
+    message: "参数校验失败"
+  - code: SYS_UNAUTHORIZED
+    httpStatus: 401
+    level: WARN
+    retryable: false
+    message: "未授权"
+  - code: SYS_FORBIDDEN
+    httpStatus: 403
+    level: WARN
+    retryable: false
+    message: "无权限"
+  - code: SYS_RESOURCE_NOT_FOUND
+    httpStatus: 404
+    level: WARN
+    retryable: false
+    message: "资源不存在"
+
+  # ---- 行情 ----
+  - code: MARKET_SYMBOL_NOT_FOUND
+    httpStatus: 404
+    level: WARN
+    retryable: false
+    message: "标的代码不存在"
+  - code: MARKET_BAR_GAP_DETECTED
+    httpStatus: 200
+    level: WARN
+    retryable: false
+    message: "检测到行情缺口，已记录数据质量事件"
+
+  # ---- 因子 ----
+  - code: FACTOR_NOT_REGISTERED
+    httpStatus: 400
+    level: ERROR
+    retryable: false
+    message: "因子未注册"
+  - code: FACTOR_VERSION_MISMATCH
+    httpStatus: 400
+    level: ERROR
+    retryable: false
+    message: "因子版本不匹配"
+  - code: FACTOR_PIT_VIOLATION
+    httpStatus: 500
+    level: FATAL
+    retryable: false
+    message: "因子计算违反 PIT 约束，已阻断"
+
+  # ---- 模型 ----
+  - code: MODEL_UNAVAILABLE
+    httpStatus: 503
+    level: ERROR
+    retryable: true
+    message: "模型服务不可用，已触发规则兜底"
+  - code: MODEL_OUTPUT_SCHEMA_INVALID
+    httpStatus: 500
+    level: ERROR
+    retryable: false
+    message: "模型输出 schema 校验失败"
+
+  # ---- 策略与信号 ----
+  - code: STRATEGY_NOT_FOUND
+    httpStatus: 404
+    level: WARN
+    retryable: false
+    message: "策略不存在"
+  - code: SIGNAL_BLOCKED_BY_RISK
+    httpStatus: 200
+    level: INFO
+    retryable: false
+    message: "信号被风控拦截"
+
+  # ---- 风控 ----
+  - code: RISK_BLACKLIST_HIT
+    httpStatus: 200
+    level: WARN
+    retryable: false
+    message: "标的命中黑名单"
+  - code: RISK_LIMIT_EXCEEDED
+    httpStatus: 200
+    level: WARN
+    retryable: false
+    message: "超出风控限额"
+  - code: RISK_CIRCUIT_BREAKER_OPEN
+    httpStatus: 503
+    level: ERROR
+    retryable: false
+    message: "风控熔断已打开"
+  - code: RISK_LIVE_ORDER_DISABLED
+    httpStatus: 403
+    level: WARN
+    retryable: false
+    message: "实盘下单接口已关闭（默认安全态）"
+  - code: RISK_COMPLIANCE_WORDING
+    httpStatus: 400
+    level: ERROR
+    retryable: false
+    message: "输出文案包含违规词汇（推荐 / 买入 / 卖出 等指令性词）"
+
+  # ---- LLM ----
+  - code: LLM_JSON_SCHEMA_INVALID
+    httpStatus: 502
+    level: ERROR
+    retryable: true
+    message: "LLM 输出 JSON 校验失败"
+  - code: LLM_PROVIDER_UNAVAILABLE
+    httpStatus: 503
+    level: ERROR
+    retryable: true
+    message: "LLM 提供商不可用"
+
+  # ---- 外部数据源 ----
+  - code: EXT_AKSHARE_ERROR
+    httpStatus: 502
+    level: ERROR
+    retryable: true
+    message: "AKShare 数据源调用失败"

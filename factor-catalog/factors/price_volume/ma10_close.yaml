@@ -1,0 +1,25 @@
+id: ma10_close
+version: 1.0.0
+category: price_volume
+description: 10 个交易日收盘价的简单算术平均，刻画次短期（约两周）趋势中枢。
+owner: quant-team
+status: draft
+inputs:
+  data_sources:
+    - market.daily_bar
+  fields:
+    - close
+window: 10d
+refresh_freq: daily
+compute_cost: low
+pit_safe: true
+null_policy: drop
+economic_logic: |
+  10 日均线是 5 日与 20 日均线之间的过渡均线，常作为短期趋势确认的二次验证。
+  在多均线系统中，MA5 / MA10 / MA20 三者排列方向与发散度可用作多周期共振信号。
+implementation:
+  language: java
+  class_ref: com.quantumtrade.factor.impl.Ma10CloseFactor
+tags: [trend, technical, daily]
+created_at: 2026-05-25
+updated_at: 2026-05-25

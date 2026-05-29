@@ -1,0 +1,29 @@
+id: macd_hist
+version: 1.0.0
+category: price_volume
+description: |
+  MACD 柱状值 (Histogram) = DIF - DEA。
+  DIF = EMA(close, 12) - EMA(close, 26)；DEA = EMA(DIF, 9)。
+  反映短期 EMA 相对中期 EMA 的偏离及其变化加速度。
+owner: quant-team
+status: draft
+inputs:
+  data_sources:
+    - market.daily_bar
+  fields:
+    - close
+window: 26d
+refresh_freq: daily
+compute_cost: low
+pit_safe: true
+null_policy: drop
+economic_logic: |
+  MACD 柱状值由正转负 / 由负转正常被视为短期趋势拐点信号，柱状值的绝对值
+  反映趋势力度。相比单一均线指标，MACD 同时融合了短/中期 EMA 与平滑后的"动量"，
+  在 A 股中长期持仓的择时上有一定参考价值，但单日突变值在高波动行情中需要噪声过滤。
+implementation:
+  language: java
+  class_ref: com.quantumtrade.factor.impl.MacdHistFactor
+tags: [trend, momentum, daily]
+created_at: 2026-05-25
+updated_at: 2026-05-25

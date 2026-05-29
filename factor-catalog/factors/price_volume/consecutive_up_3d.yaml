@@ -1,0 +1,24 @@
+id: consecutive_up_3d
+version: 1.0.0
+category: price_volume
+description: 最近 3 个交易日连续收涨（每日收盘价高于前一日收盘价），捕捉短期强势连续性。
+owner: quant-team
+status: draft
+inputs:
+  data_sources:
+    - market.daily_bar
+  fields:
+    - close
+window: 3d
+refresh_freq: daily
+compute_cost: low
+pit_safe: true
+null_policy: drop
+economic_logic: |
+  连续上涨是技术分析中最直观的短期强势信号之一。三连阳反映资金持续流入和
+  市场情绪正向共振，在 A 股 T+1 制度下形成次日开盘惯性概率较高。
+  需结合成交量和涨停过滤避免流动性陷阱。
+expression: "consecutive_up(3)"
+tags: [momentum, pattern, daily]
+created_at: 2026-05-29
+updated_at: 2026-05-29

@@ -1,0 +1,84 @@
+spring:
+  application:
+    name: platform-gateway
+  main:
+    web-application-type: reactive
+  cloud:
+    gateway:
+      default-filters:
+        # 全局响应头：网关身份标识，便于排查
+        - AddResponseHeader=X-Gateway, quantumtrade-gateway
+      # P0 阶段路由占位。MVP 阶段从 Nacos 拉取或在此 append。
+      # 关键：服务名固定，端口走开发环境约定 308x
+      routes:
+        - id: market-data
+          uri: http://localhost:3081
+          predicates:
+            - Path=/api/market/**
+          filters:
+            - StripPrefix=2
+        - id: factor
+          uri: http://localhost:3082
+          predicates:
+            - Path=/api/factor/**
+          filters:
+            - StripPrefix=2
+        - id: risk
+          uri: http://localhost:3083
+          predicates:
+            - Path=/api/risk/**
+          filters:
+            - StripPrefix=2
+        - id: strategy
+          uri: http://localhost:3084
+          predicates:
+            - Path=/api/strategy/**
+          filters:
+            - StripPrefix=2
+        - id: signal
+          uri: http://localhost:3084
+          predicates:
+            - Path=/api/signal/**
+          filters:
+            - StripPrefix=2
+        - id: backtest
+          uri: http://localhost:3085
+          predicates:
+            - Path=/api/backtest/**
+          filters:
+            - StripPrefix=2
+        - id: intel
+          uri: http://localhost:3086
+          predicates:
+            - Path=/api/intel/**
+          filters:
+            - StripPrefix=2
+        - id: dispatch
+          uri: http://localhost:3087
+          predicates:
+            - Path=/api/dispatch/**
+          filters:
+            - StripPrefix=2
+        - id: bff
+          uri: http://localhost:3088
+          predicates:
+            - Path=/api/bff/**
+          filters:
+            - StripPrefix=2
+
+server:
+  port: 3080
+  shutdown: graceful
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,gateway
+
+logging:
+  pattern:
+    console: "%d{HH:mm:ss.SSS} %-5level [%thread] [tid=%X{traceId:-}] %logger{36} - %msg%n"
+  level:
+    root: INFO
+    com.quantumtrade: DEBUG

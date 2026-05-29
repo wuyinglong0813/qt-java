@@ -1,0 +1,22 @@
+spring:
+  application.name: signal-dispatch-service
+  jackson.time-zone: Asia/Shanghai
+  kafka.consumer:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    group-id: signal-dispatch-service
+    auto-offset-reset: latest
+    key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+    value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
+    properties.spring.json.trusted.packages: "com.quantumtrade.dispatch.adapter.kafka"
+
+server.port: 3087
+server.shutdown: graceful
+
+management.endpoints.web.exposure.include: health,info,metrics
+
+logging.pattern.console: "%d{HH:mm:ss.SSS} %-5level [%thread] [tid=%X{traceId:-}] %logger{36} - %msg%n"
+logging.level.com.quantumtrade: DEBUG
+
+qt.dispatch:
+  kafka.enabled: true
+  webhook.url: ${DISPATCH_WEBHOOK_URL:}

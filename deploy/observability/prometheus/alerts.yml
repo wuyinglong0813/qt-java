@@ -1,0 +1,71 @@
+groups:
+  # ================================================================
+  # 基础健康告警（开发期阈值，生产需重新评估）
+  # ================================================================
+  - name: app-health
+    rules:
+      - alert: ServiceDown
+        expr: up == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "服务 {{ $labels.service }} 已连续 1 分钟无法抓取指标"
+          description: "instance={{ $labels.instance }} stack={{ $labels.stack }}"
+
+      - alert: HighGcPause
+        # JVM GC P95 单次 > 500ms（开发期阈值），生产收紧
+        expr: histogram_quantile(0.95, sum(rate(jvm_gc_pause_seconds_bucket[5m])) by (le, service)) > 0.5
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.service }} GC pause P95 > 500ms"
+
+      - alert: HighHttp5xxRate
+        # 接口 5xx 5 分钟错误率 > 1%
+        expr: |
+          (sum(rate(http_server_requests_seconds_count{status=~"5.."}[5m])) by (service)
+           /
+           sum(rate(http_server_requests_seconds_count[5m])) by (service))
+          > 0.01
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $labels.service }} 5xx 比例 > 1%（5m 窗口）"
+
+  # ================================================================
+  # 业务红线（量化合规相关）
+  # ================================================================
+  - name: business-redlines
+    rules:
+      - alert: LiveOrderEnabled
+        # 任意时刻 qt-risk-service 上报实盘下单开关 = 1，立即告警
+        expr: qt_live_order_enabled == 1
+        for: 0m
+        labels:
+          severity: critical
+          category: compliance
+        annotations:
+          summary: "[合规告警] 实盘下单接口已开启"
+          description: "service={{ $labels.service }} 请立即确认是否经合规审批"
+
+      - alert: FactorPitViolation
+        # 因子 PIT 违反计数 > 0 即告警
+        expr: increase(qt_factor_pit_violation_total[5m]) > 0
+        for: 0m
+        labels:
+          severity: critical
+          category: data-quality
+        annotations:
+          summary: "[数据质量告警] 因子 PIT 一致性违反"
+
+      - alert: ComplianceWordingViolation
+        expr: increase(qt_compliance_wording_violation_total[5m]) > 0
+        for: 0m
+        labels:
+          severity: warning
+          category: compliance
+        annotations:
+          summary: "[合规告警] 输出文案包含违规词汇"

@@ -1,0 +1,29 @@
+id: vol_breakout_60d
+version: 1.0.0
+category: price_volume
+description: |
+  当日收盘价相对过去 60 个交易日最高价的相对位置 [0, 1]，反映价格突破强度。
+  [阶段 B 暂不实现：60 日窗口需要回填至少 60 个交易日历史，
+   当前 backfill 范围 30 个交易日。待数据量足够后启用。]
+owner: quant-team
+status: draft
+inputs:
+  data_sources:
+    - market.daily_bar
+  fields:
+    - close
+    - high
+window: 60d
+refresh_freq: daily
+compute_cost: low
+pit_safe: true
+null_policy: drop
+economic_logic: |
+  价格突破中长期高点常伴随趋势确认与赚钱效应自我强化，是趋势跟随策略的核心信号。
+  60 日窗口能过滤短期噪音，捕捉具有持续性的突破。需结合成交量、换手率确认有效性。
+implementation:
+  language: java
+  class_ref: com.quantumtrade.factor.impl.VolBreakout60dFactor
+tags: [breakout, trend, daily]
+created_at: 2026-05-25
+updated_at: 2026-05-25

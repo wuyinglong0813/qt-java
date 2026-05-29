@@ -1,0 +1,40 @@
+spring:
+  application:
+    name: backtest-service
+  jackson:
+    time-zone: Asia/Shanghai
+
+server:
+  port: 3085
+  shutdown: graceful
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+
+logging:
+  pattern:
+    console: "%d{HH:mm:ss.SSS} %-5level [%thread] [tid=%X{traceId:-}] %logger{36} - %msg%n"
+  level:
+    root: INFO
+    com.quantumtrade: DEBUG
+
+qt:
+  backtest:
+    clickhouse:
+      url: ${CLICKHOUSE_URL:jdbc:ch://localhost:8123/qt}
+      user: ${CLICKHOUSE_USER:default}
+      password:
+      pool-size: 4
+    factor:
+      base-url: ${FACTOR_SERVICE_BASE_URL:http://localhost:3082}
+      connect-timeout-ms: 3000
+      read-timeout-ms: 30000
+    # 回测默认参数
+    top-k: 20
+    default-lookback-bars: 60
+    # T+1 执行：当日收盘入场，次日收盘出场
+    execution-delay-days: 1
+    holding-period-days: 1

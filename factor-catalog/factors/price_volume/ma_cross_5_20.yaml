@@ -1,0 +1,25 @@
+id: ma_cross_5_20
+version: 1.0.0
+category: price_volume
+description: 5 日均线相对 20 日均线的偏离度（MA5 / MA20 - 1），刻画短期趋势相对中期趋势的强弱。
+owner: quant-team
+status: draft
+inputs:
+  data_sources:
+    - market.daily_bar
+  fields:
+    - close
+window: 20d
+refresh_freq: daily
+compute_cost: low
+pit_safe: true
+null_policy: drop
+economic_logic: |
+  双均线偏离是技术分析中识别趋势加速的经典手段。MA5 / MA20 显著正向偏离时短期趋势走强，
+  常与突破因子叠加形成事件驱动信号；负向偏离则提示趋势走弱或反转风险。
+implementation:
+  language: java
+  class_ref: com.quantumtrade.factor.impl.MaCross520Factor
+tags: [trend, technical, daily]
+created_at: 2026-05-25
+updated_at: 2026-05-25

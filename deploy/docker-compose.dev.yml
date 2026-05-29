@@ -1,0 +1,280 @@
+name: quantumtrade-dev
+
+# ============================================================
+# 量化辅助交易平台 — 本地开发环境
+# - 默认 profile：kafka / redis / mysql / prometheus / grafana / loki / promtail
+# - 可选 profile：clickhouse / minio / nacos / vector(milvus)
+# - 所有端口仅绑定 127.0.0.1，避免被局域网误用
+# ============================================================
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "20m"
+    max-file: "3"
+
+x-restart: &default-restart
+  restart: unless-stopped
+
+services:
+  # ----------- Kafka (KRaft 模式，无 ZK) -----------
+  kafka:
+    # 改用 Apache 官方镜像 (bitnami 自 2025-08 起公共镜像下架)
+    image: apache/kafka:3.7.1
+    <<: *default-restart
+    logging: *default-logging
+    ports:
+      - "127.0.0.1:${KAFKA_HOST_PORT:-9092}:9092"
+    environment:
+      TZ: ${TZ:-Asia/Shanghai}
+      KAFKA_NODE_ID: "1"
+      KAFKA_PROCESS_ROLES: "broker,controller"
+      KAFKA_CONTROLLER_QUORUM_VOTERS: "1@kafka:9093"
+      KAFKA_LISTENERS: "PLAINTEXT://:9092,CONTROLLER://:9093"
+      KAFKA_ADVERTISED_LISTENERS: "PLAINTEXT://localhost:${KAFKA_HOST_PORT:-9092}"
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: "PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT"
+      KAFKA_CONTROLLER_LISTENER_NAMES: "CONTROLLER"
+      KAFKA_INTER_BROKER_LISTENER_NAME: "PLAINTEXT"
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+      KAFKA_NUM_PARTITIONS: "3"
+      KAFKA_DEFAULT_REPLICATION_FACTOR: "1"
+      # KRaft 集群所需的固定 UUID (单机开发用同一个即可)
+      CLUSTER_ID: "QuantumTradeDevKRaftClusterId"
+    volumes:
+      - kafka_data:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list >/dev/null 2>&1 || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    networks: [qt]
+
+  # ----------- Redis -----------
+  redis:
+    image: redis:7.4-alpine
+    <<: *default-restart
+    logging: *default-logging
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "256mb", "--maxmemory-policy", "allkeys-lru"]
+    ports:
+      - "127.0.0.1:${REDIS_HOST_PORT:-6379}:6379"
+    environment:
+      TZ: ${TZ:-Asia/Shanghai}
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    networks: [qt]
+
+  # ----------- MySQL 8 -----------
+  mysql:
+    image: mysql:8.4
+    <<: *default-restart
+    logging: *default-logging
+    command:
+      # MySQL 8.4 默认认证插件已是 caching_sha2_password；mysql_native_password 在 8.4 设为可选插件，
+      # --default-authentication-plugin 选项已被移除，故不再显式指定。
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --explicit_defaults_for_timestamp=1
+      - --default-time-zone=+08:00
+      - --max_connections=200
+    ports:
+      - "127.0.0.1:${MYSQL_HOST_PORT:-3307}:3306"
+    environment:
+      TZ: ${TZ:-Asia/Shanghai}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${MYSQL_DB:-quantumtrade}
+      MYSQL_USER: ${MYSQL_USER:-qt}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./infra/mysql/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-p${MYSQL_ROOT_PASSWORD}"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    networks: [qt]
+
+  # ----------- Prometheus -----------
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    <<: *default-restart
+    logging: *default-logging
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=15d
+      - --web.enable-lifecycle
+    ports:
+      - "127.0.0.1:${PROMETHEUS_HOST_PORT:-9090}:9090"
+    environment:
+      TZ: ${TZ:-Asia/Shanghai}
+    volumes:
+      - ./observability/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./observability/prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - prometheus_data:/prometheus
+    extra_hosts:
+      # 容器抓宿主机的 Java / Python actuator
+      - "host.docker.internal:host-gateway"
+    networks: [qt]
+
+  # ----------- Grafana -----------
+  grafana:
+    image: grafana/grafana:11.3.0
+    <<: *default-restart
+    logging: *default-logging
+    ports:
+      - "127.0.0.1:${GRAFANA_HOST_PORT:-3001}:3000"
+    environment:
+      TZ: ${TZ:-Asia/Shanghai}
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    depends_on: [prometheus, loki]
+    networks: [qt]
+
+  # ----------- Loki -----------
+  loki:
+    image: grafana/loki:3.2.0
+    <<: *default-restart
+    logging: *default-logging
+    command: -config.file=/etc/loki/loki-config.yml
+    ports:
+      - "127.0.0.1:${LOKI_HOST_PORT:-3100}:3100"
+    environment:
+      TZ: ${TZ:-Asia/Shanghai}
+    volumes:
+      - ./observability/loki/loki-config.yml:/etc/loki/loki-config.yml:ro
+      - loki_data:/loki
+    networks: [qt]
+
+  # ----------- Promtail（日志采集） -----------
+  promtail:
+    image: grafana/promtail:3.2.0
+    <<: *default-restart
+    logging: *default-logging
+    command: -config.file=/etc/promtail/promtail-config.yml
+    environment:
+      TZ: ${TZ:-Asia/Shanghai}
+    volumes:
+      - ./observability/promtail/promtail-config.yml:/etc/promtail/promtail-config.yml:ro
+      - /var/log:/var/log:ro
+      # 应用日志默认输出到 ~/IdeaProjects/wutest/QuantumTrade/.logs（开发期约定）
+      - ${HOME}/IdeaProjects/wutest/QuantumTrade/.logs:/qt-logs:ro
+    depends_on: [loki]
+    networks: [qt]
+
+  # ====================================================================
+  # 可选 profile
+  # ====================================================================
+
+  # ----------- ClickHouse（行情列存） -----------
+  clickhouse:
+    image: clickhouse/clickhouse-server:24.10
+    <<: *default-restart
+    logging: *default-logging
+    # 自阶段 A 起 ClickHouse 落 market_bar / factor_value，纳入默认 infra。
+    # 若需要纯轻量调试可在 .env 设 COMPOSE_PROFILES=disable_clickhouse 跳过。
+    ports:
+      - "127.0.0.1:${CLICKHOUSE_HTTP_HOST_PORT:-8123}:8123"
+      - "127.0.0.1:${CLICKHOUSE_TCP_HOST_PORT:-9001}:9000"
+    environment:
+      TZ: ${TZ:-Asia/Shanghai}
+      CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: 1
+    volumes:
+      - clickhouse_data:/var/lib/clickhouse
+      - ./infra/clickhouse/init:/docker-entrypoint-initdb.d:ro
+    ulimits:
+      nofile: { soft: 262144, hard: 262144 }
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8123/ping >/dev/null 2>&1 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+    networks: [qt]
+
+  # ----------- MinIO（对象存储） -----------
+  minio:
+    image: minio/minio:RELEASE.2024-10-13T13-34-11Z
+    <<: *default-restart
+    logging: *default-logging
+    profiles: ["minio"]
+    command: server /data --console-address ":9001"
+    ports:
+      - "127.0.0.1:${MINIO_API_HOST_PORT:-9000}:9000"
+      - "127.0.0.1:${MINIO_CONSOLE_HOST_PORT:-9091}:9001"
+    environment:
+      TZ: ${TZ:-Asia/Shanghai}
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-qt}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-qt_pass1234}
+    volumes:
+      - minio_data:/data
+    networks: [qt]
+
+  # ----------- Nacos（仅多服务部署用） -----------
+  nacos:
+    image: nacos/nacos-server:v2.4.3
+    <<: *default-restart
+    logging: *default-logging
+    profiles: ["nacos"]
+    ports:
+      - "127.0.0.1:${NACOS_HOST_PORT:-8848}:8848"
+      - "127.0.0.1:9848:9848"
+    environment:
+      TZ: ${TZ:-Asia/Shanghai}
+      MODE: standalone
+      NACOS_AUTH_ENABLE: "true"
+      NACOS_AUTH_TOKEN: VGhpcyBpcyBhIGRldi1vbmx5IHRva2VuLCBkbyBub3QgdXNlIGluIHByb2QuLi4uLi4uLi4uLi4=
+      NACOS_AUTH_IDENTITY_KEY: nacos
+      NACOS_AUTH_IDENTITY_VALUE: nacos
+    volumes:
+      - nacos_data:/home/nacos/data
+    networks: [qt]
+
+  # ----------- Milvus（向量库，按需开启） -----------
+  milvus:
+    image: milvusdb/milvus:v2.4.13
+    <<: *default-restart
+    logging: *default-logging
+    profiles: ["vector"]
+    command: ["milvus", "run", "standalone"]
+    ports:
+      - "127.0.0.1:19530:19530"
+    environment:
+      TZ: ${TZ:-Asia/Shanghai}
+      ETCD_USE_EMBED: "true"
+      ETCD_DATA_DIR: /var/lib/milvus/etcd
+      ETCD_CONFIG_PATH: /milvus/configs/embedEtcd.yaml
+      COMMON_STORAGETYPE: local
+    volumes:
+      - milvus_data:/var/lib/milvus
+    networks: [qt]
+
+# ============================================================
+volumes:
+  kafka_data:
+  redis_data:
+  mysql_data:
+  clickhouse_data:
+  minio_data:
+  nacos_data:
+  milvus_data:
+  prometheus_data:
+  grafana_data:
+  loki_data:
+
+networks:
+  qt:
+    driver: bridge

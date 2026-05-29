@@ -1,0 +1,26 @@
+id: ma5_close
+version: 1.0.0
+category: price_volume
+description: 5 个交易日收盘价的简单算术平均，刻画短期趋势中枢。
+owner: quant-team
+status: draft
+inputs:
+  data_sources:
+    - market.daily_bar
+  fields:
+    - close
+window: 5d
+refresh_freq: daily
+compute_cost: low
+pit_safe: true
+null_policy: drop
+economic_logic: |
+  短期均线是技术分析中最经典的趋势刻画工具之一，对应交易日级别的"近一周"中枢。
+  本身常作为短期支撑/压力位与价格相互作用，叠加 MA20 即构成经典金叉/死叉信号。
+  注意停牌日对窗口稀释，停牌日数据由清洗层过滤而非在因子内补齐。
+implementation:
+  language: java
+  class_ref: com.quantumtrade.factor.impl.Ma5CloseFactor
+tags: [trend, technical, daily]
+created_at: 2026-05-25
+updated_at: 2026-05-25

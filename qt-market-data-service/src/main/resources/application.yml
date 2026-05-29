@@ -1,0 +1,59 @@
+spring:
+  application:
+    name: market-data-service
+  jackson:
+    time-zone: Asia/Shanghai
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP:localhost:9092}
+    producer:
+      acks: all
+      retries: 3
+      properties:
+        enable.idempotence: true
+        max.in.flight.requests.per.connection: 1
+        delivery.timeout.ms: 30000
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+
+server:
+  port: 3081
+  shutdown: graceful
+  forward-headers-strategy: framework
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus,metrics
+  endpoint:
+    health:
+      show-details: when_authorized
+  metrics:
+    tags:
+      application: ${spring.application.name}
+
+# -------- 业务配置 --------
+qt:
+  market:
+    akshare:
+      base-url: ${AKSHARE_BASE_URL:http://localhost:4081}
+      connect-timeout-ms: 3000
+      read-timeout-ms: 15000
+    clickhouse:
+      url: ${CLICKHOUSE_URL:jdbc:ch://localhost:8123/qt}
+      user: ${CLICKHOUSE_USER:default}
+      password: ${CLICKHOUSE_PASSWORD:}
+      pool-size: 4
+      batch-size: 500
+    kafka:
+      market-bar-topic: ${KAFKA_MARKET_BAR_TOPIC:market.bar.v1}
+    hs300:
+      cache-ttl-hours: 24
+    schedule:
+      # 默认关闭定时任务，避免开发期非预期触发外网调用
+      enabled: ${QT_MARKET_SCHEDULE_ENABLED:false}
+      # cron: 工作日 15:35 (收盘后 5min) - 上海时区
+      cron: "0 35 15 ? * MON-FRI"
+    ingest:
+      # 是否允许盘中触发 (默认仅允许 >= 15:35)
+      allow-intraday: ${QT_MARKET_ALLOW_INTRADAY:false}

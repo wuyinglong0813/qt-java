@@ -1,0 +1,219 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <groupId>com.quantumtrade</groupId>
+    <artifactId>qt-parent</artifactId>
+    <version>0.1.0-SNAPSHOT</version>
+    <packaging>pom</packaging>
+    <name>qt-parent</name>
+    <description>量化辅助交易平台 (QuantumTrade) - 父工程</description>
+
+    <!--
+        ========================================================================
+        QuantumTrade Reactor
+        - 端口段：3080-3089
+            * 3080 qt-platform-gateway
+            * 3081 qt-market-data-service
+            * 3082 qt-factor-service
+            * 3083 qt-risk-service
+            * 3084 qt-strategy-service
+            * 3085-3089 预留：qt-intel-ingest / qt-ai-inference-bridge / qt-backtest / qt-signal-dispatch / qt-web-console-bff
+        - 演进规约：模块新增只能 append，禁止删除已发布的 module 名（保留兼容）
+        ========================================================================
+    -->
+    <modules>
+        <module>qt-infra-common</module>
+        <module>qt-platform-gateway</module>
+        <module>qt-market-data-service</module>
+        <module>qt-factor-service</module>
+        <module>qt-risk-service</module>
+        <module>qt-strategy-service</module>
+        <module>qt-intel-ingest-service</module>
+        <module>qt-ai-inference-bridge</module>
+        <module>qt-backtest-service</module>
+        <module>qt-signal-dispatch-service</module>
+        <module>qt-web-console-bff</module>
+    </modules>
+
+    <properties>
+        <!-- JDK 与编译 -->
+        <java.version>21</java.version>
+        <maven.compiler.source>${java.version}</maven.compiler.source>
+        <maven.compiler.target>${java.version}</maven.compiler.target>
+        <maven.compiler.release>${java.version}</maven.compiler.release>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
+
+        <!-- 平台框架 -->
+        <spring-boot.version>3.3.5</spring-boot.version>
+        <spring-cloud.version>2023.0.3</spring-cloud.version>
+
+        <!-- 第三方 -->
+        <archunit.version>1.3.0</archunit.version>
+        <mapstruct.version>1.6.2</mapstruct.version>
+        <guava.version>33.3.1-jre</guava.version>
+        <jakarta.validation.version>3.0.2</jakarta.validation.version>
+        <clickhouse-jdbc.version>0.7.2</clickhouse-jdbc.version>
+        <caffeine.version>3.1.8</caffeine.version>
+        <!-- spring-kafka 由 spring-boot-dependencies BOM 统一管理，此处不显式声明 -->
+        <wiremock.version>3.9.2</wiremock.version>
+
+        <!-- 插件 -->
+        <maven-compiler-plugin.version>3.13.0</maven-compiler-plugin.version>
+        <maven-surefire-plugin.version>3.5.1</maven-surefire-plugin.version>
+        <maven-failsafe-plugin.version>3.5.1</maven-failsafe-plugin.version>
+        <maven-enforcer-plugin.version>3.5.0</maven-enforcer-plugin.version>
+    </properties>
+
+    <dependencyManagement>
+        <dependencies>
+            <!-- Spring Boot BOM：统一管理 Spring、Jackson、Logback、JUnit、AssertJ 等版本 -->
+            <dependency>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-dependencies</artifactId>
+                <version>${spring-boot.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+
+            <!-- Spring Cloud BOM：S3 阶段 gateway 用 -->
+            <dependency>
+                <groupId>org.springframework.cloud</groupId>
+                <artifactId>spring-cloud-dependencies</artifactId>
+                <version>${spring-cloud.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+
+            <!-- 内部模块自管理 -->
+            <dependency>
+                <groupId>com.quantumtrade</groupId>
+                <artifactId>qt-infra-common</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+
+            <!-- 第三方 -->
+            <dependency>
+                <groupId>com.tngtech.archunit</groupId>
+                <artifactId>archunit-junit5</artifactId>
+                <version>${archunit.version}</version>
+                <scope>test</scope>
+            </dependency>
+            <dependency>
+                <groupId>com.google.guava</groupId>
+                <artifactId>guava</artifactId>
+                <version>${guava.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.mapstruct</groupId>
+                <artifactId>mapstruct</artifactId>
+                <version>${mapstruct.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.clickhouse</groupId>
+                <artifactId>clickhouse-jdbc</artifactId>
+                <version>${clickhouse-jdbc.version}</version>
+                <!-- shaded 全量包，避免 jdbc driver 依赖冲突 -->
+                <classifier>all</classifier>
+                <exclusions>
+                    <!-- 避免 clickhouse 自带 slf4j-simple 与 logback 冲突 -->
+                    <exclusion>
+                        <groupId>*</groupId>
+                        <artifactId>*</artifactId>
+                    </exclusion>
+                </exclusions>
+            </dependency>
+            <dependency>
+                <groupId>com.github.ben-manes.caffeine</groupId>
+                <artifactId>caffeine</artifactId>
+                <version>${caffeine.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.wiremock</groupId>
+                <artifactId>wiremock-standalone</artifactId>
+                <version>${wiremock.version}</version>
+                <scope>test</scope>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
+
+    <build>
+        <pluginManagement>
+            <plugins>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-compiler-plugin</artifactId>
+                    <version>${maven-compiler-plugin.version}</version>
+                    <configuration>
+                        <release>${java.version}</release>
+                        <parameters>true</parameters>
+                        <compilerArgs>
+                            <arg>-Xlint:all</arg>
+                            <arg>-Xlint:-processing</arg>
+                            <arg>-Xlint:-serial</arg>
+                            <!-- 不开 -Werror，避免 BOM 升级时 deprecated 警告阻断构建 -->
+                        </compilerArgs>
+                    </configuration>
+                </plugin>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-surefire-plugin</artifactId>
+                    <version>${maven-surefire-plugin.version}</version>
+                </plugin>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-failsafe-plugin</artifactId>
+                    <version>${maven-failsafe-plugin.version}</version>
+                </plugin>
+                <plugin>
+                    <groupId>org.springframework.boot</groupId>
+                    <artifactId>spring-boot-maven-plugin</artifactId>
+                    <version>${spring-boot.version}</version>
+                    <!--
+                      由于本工程未继承 spring-boot-starter-parent，需要显式声明 repackage execution，
+                      否则 mvn package 只会打出普通 jar，缺少 Main-Class manifest，java -jar 会报
+                      "jar 中没有主清单属性"。引用本插件的子模块 (qt-platform-gateway / qt-market-data 等) 会自动继承此 execution。
+                    -->
+                    <executions>
+                        <execution>
+                            <id>repackage</id>
+                            <goals>
+                                <goal>repackage</goal>
+                            </goals>
+                        </execution>
+                    </executions>
+                </plugin>
+            </plugins>
+        </pluginManagement>
+
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-enforcer-plugin</artifactId>
+                <version>${maven-enforcer-plugin.version}</version>
+                <executions>
+                    <execution>
+                        <id>enforce-versions</id>
+                        <goals>
+                            <goal>enforce</goal>
+                        </goals>
+                        <configuration>
+                            <rules>
+                                <requireMavenVersion>
+                                    <version>[3.6.3,)</version>
+                                </requireMavenVersion>
+                                <requireJavaVersion>
+                                    <!-- 允许 17 临时编译验证；正式上线必须 21+ -->
+                                    <version>[17,)</version>
+                                </requireJavaVersion>
+                            </rules>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
+</project>

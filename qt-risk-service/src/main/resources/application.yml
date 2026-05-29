@@ -1,0 +1,32 @@
+spring:
+  application:
+    name: risk-service
+
+server:
+  port: 3083
+  shutdown: graceful
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+
+logging:
+  pattern:
+    console: "%d{HH:mm:ss.SSS} %-5level [%thread] [tid=%X{traceId:-}] %logger{36} - %msg%n"
+  level:
+    root: INFO
+    com.quantumtrade: DEBUG
+
+# ============================================================
+# 合规红线（规约第 3 节 + 第 14 节）
+# - 默认实盘下单关闭，启动期 fail-fast 校验
+# - 开启实盘需显式配置 approved-by + broker-key-ref，且替换 OrderGatewayPort Bean
+# - 密钥引用走 KMS / Vault，禁止在配置文件直接写密钥
+# ============================================================
+trading:
+  live-order:
+    enabled: false
+    approved-by: ""
+    broker-key-ref: ""

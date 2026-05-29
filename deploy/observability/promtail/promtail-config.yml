@@ -1,0 +1,31 @@
+server:
+  http_listen_port: 9080
+  grpc_listen_port: 0
+
+positions:
+  filename: /tmp/positions.yaml
+
+clients:
+  - url: http://loki:3100/loki/api/v1/push
+
+scrape_configs:
+  # 应用日志：~/IdeaProjects/wutest/QuantumTrade/.logs 下的所有 *.log
+  - job_name: quantumtrade-apps
+    static_configs:
+      - targets: [localhost]
+        labels:
+          job: quantumtrade
+          stack: java
+          __path__: /qt-logs/*.log
+
+    pipeline_stages:
+      # 解析 logback 默认格式：时间 LEVEL [线程] [tid=xxx] logger - message
+      - regex:
+          expression: '^(?P<ts>\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d+)\s+(?P<level>\w+)\s+\[(?P<thread>[^\]]+)\]\s+\[tid=(?P<traceId>[^\]]*)\]\s+(?P<logger>\S+)\s+-\s+(?P<msg>.*)$'
+      - labels:
+          level:
+          traceId:
+          logger:
+      - timestamp:
+          source: ts
+          format: '2006-01-02 15:04:05.000'

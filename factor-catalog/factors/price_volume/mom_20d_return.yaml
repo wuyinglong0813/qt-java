@@ -1,0 +1,26 @@
+id: mom_20d_return
+version: 1.0.0
+category: price_volume
+description: 20 个交易日的累计对数收益率，衡量中短期价格动量。
+owner: quant-team
+status: draft
+inputs:
+  data_sources:
+    - market.daily_bar
+  fields:
+    - close
+    - pre_close
+window: 20d
+refresh_freq: daily
+compute_cost: low
+pit_safe: true
+null_policy: drop
+economic_logic: |
+  动量效应是 A 股市场被广泛验证的横截面 alpha 来源之一。中短期价格动量反映市场参与者预期的一致性
+  与资金的持续流入流出，20 日窗口能在噪声与信号之间取得较好平衡。需结合涨跌停过滤避免极值污染。
+implementation:
+  language: java
+  class_ref: com.quantumtrade.factor.impl.Mom20dReturnFactor
+tags: [momentum, daily]
+created_at: 2026-05-25
+updated_at: 2026-05-25

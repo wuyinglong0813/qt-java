@@ -1,0 +1,25 @@
+spring:
+  application:
+    name: intel-ingest-service
+  sql:
+    init:
+      mode: never
+
+server:
+  port: 0
+
+qt:
+  intel:
+    clickhouse:
+      url: jdbc:ch://localhost:8123/qt
+      user: default
+      password:
+      pool-size: 2
+    data-adapter:
+      base-url: http://localhost:4081
+      connect-timeout-ms: 1000
+      read-timeout-ms: 5000
+    kafka:
+      enabled: false
+    schedule:
+      enabled: false

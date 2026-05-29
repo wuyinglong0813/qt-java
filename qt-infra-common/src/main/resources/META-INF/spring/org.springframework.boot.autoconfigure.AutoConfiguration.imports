@@ -1,0 +1,4 @@
+com.quantumtrade.infra.time.ClockProvider
+com.quantumtrade.infra.jackson.JacksonConfig
+com.quantumtrade.infra.time.TradingCalendarAutoConfiguration
+com.quantumtrade.infra.web.InfraWebAutoConfiguration

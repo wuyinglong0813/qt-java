@@ -1,0 +1,177 @@
+openapi: 3.0.3
+info:
+  title: QuantumTrade Signal API
+  version: 1.0.0
+  description: |
+    辅助研究信号查询接口。
+    
+    **合规红线**：
+    - 所有响应强制返回 `disclaimer` 字段，不允许为空
+    - 不使用「推荐 / 买入 / 卖出」等指令性词汇，统一为「候选标的 / 风险提示」
+    - 默认不对外公开发布，需经鉴权
+servers:
+  - url: http://localhost:8080/api/v1
+    description: Local dev
+security:
+  - bearerAuth: []
+tags:
+  - name: signals
+    description: 候选信号查询
+paths:
+  /signals:
+    get:
+      tags: [signals]
+      summary: 查询当日候选信号列表
+      operationId: listSignals
+      parameters:
+        - name: tradingDate
+          in: query
+          description: 交易日（Asia/Shanghai，yyyy-MM-dd），缺省取最近交易日
+          schema: { type: string, format: date }
+        - name: strategyId
+          in: query
+          schema: { type: string }
+        - name: minProbability
+          in: query
+          schema: { type: number, format: double, minimum: 0, maximum: 1 }
+        - name: page
+          in: query
+          schema: { type: integer, minimum: 1, default: 1 }
+        - name: size
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 200, default: 50 }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SignalListResponse' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /signals/{signalId}:
+    get:
+      tags: [signals]
+      summary: 查询信号详情（含因子贡献、关联情报、风险提示）
+      operationId: getSignalDetail
+      parameters:
+        - name: signalId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SignalDetailResponse' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  responses:
+    Unauthorized:
+      description: 未授权
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    NotFound:
+      description: 资源不存在
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  schemas:
+    ApiResponse:
+      type: object
+      required: [traceId, code, message, disclaimer, serverTime]
+      properties:
+        traceId: { type: string, description: 全链路追踪 id }
+        code: { type: string, example: "SUCCESS", description: 错误码（见 errors/error-codes.yaml） }
+        message: { type: string }
+        disclaimer:
+          type: string
+          description: 免责声明，非空
+          example: "本信号为辅助研究输出，不构成投资建议，决策与风险由使用者自行承担。"
+        serverTime: { type: string, format: date-time }
+
+    SignalListResponse:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponse'
+        - type: object
+          properties:
+            data:
+              type: object
+              properties:
+                total: { type: integer }
+                page: { type: integer }
+                size: { type: integer }
+                items:
+                  type: array
+                  items: { $ref: '#/components/schemas/SignalSummary' }
+
+    SignalDetailResponse:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponse'
+        - type: object
+          properties:
+            data: { $ref: '#/components/schemas/SignalDetail' }
+
+    SignalSummary:
+      type: object
+      required: [signalId, symbol, market, strategyId, probability, riskLevel, asOfTime]
+      properties:
+        signalId: { type: string }
+        symbol: { type: string, example: "600519" }
+        market:
+          type: string
+          enum: [SH, SZ, BJ]
+        strategyId: { type: string }
+        strategyVersion: { type: string }
+        probability: { type: number, format: double, minimum: 0, maximum: 1 }
+        confidence: { type: number, format: double, minimum: 0, maximum: 1 }
+        horizon:
+          type: string
+          enum: [INTRADAY, T1, T3, T5, T10, T20]
+        riskLevel:
+          type: string
+          enum: [LOW, MEDIUM, HIGH, EXTREME]
+        asOfTime: { type: string, format: date-time }
+
+    SignalDetail:
+      allOf:
+        - $ref: '#/components/schemas/SignalSummary'
+        - type: object
+          properties:
+            modelId: { type: string, nullable: true }
+            modelVersion: { type: string, nullable: true }
+            topContributions:
+              type: array
+              maxItems: 10
+              items: { $ref: '#/components/schemas/FactorContribution' }
+            keyIntelRefs:
+              type: array
+              items: { type: string }
+            riskNotes:
+              type: array
+              items: { type: string }
+
+    FactorContribution:
+      type: object
+      required: [factorId, factorVersion, contribution]
+      properties:
+        factorId: { type: string }
+        factorVersion: { type: string }
+        contribution: { type: number, format: double, minimum: -1, maximum: 1 }
+        humanReadable: { type: string, nullable: true }
+
+    ErrorResponse:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponse'
+        - type: object
+          properties:
+            data: { type: object, nullable: true }

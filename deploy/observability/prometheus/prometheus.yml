@@ -1,0 +1,66 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 30s
+  external_labels:
+    env: dev
+    cluster: quantumtrade-local
+
+rule_files:
+  - /etc/prometheus/alerts.yml
+
+scrape_configs:
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]
+
+  # ---- Java 5 services (本机直接抓宿主机) ----
+  - job_name: java-services
+    metrics_path: /actuator/prometheus
+    scrape_interval: 15s
+    static_configs:
+      - targets:
+          - "host.docker.internal:3080"
+          - "host.docker.internal:3081"
+          - "host.docker.internal:3082"
+          - "host.docker.internal:3083"
+          - "host.docker.internal:3084"
+        labels:
+          stack: java
+    relabel_configs:
+      - source_labels: [__address__]
+        regex: "host.docker.internal:3080"
+        target_label: service
+        replacement: qt-platform-gateway
+      - source_labels: [__address__]
+        regex: "host.docker.internal:3081"
+        target_label: service
+        replacement: qt-market-data-service
+      - source_labels: [__address__]
+        regex: "host.docker.internal:3082"
+        target_label: service
+        replacement: qt-factor-service
+      - source_labels: [__address__]
+        regex: "host.docker.internal:3083"
+        target_label: service
+        replacement: qt-risk-service
+      - source_labels: [__address__]
+        regex: "host.docker.internal:3084"
+        target_label: service
+        replacement: qt-strategy-service
+
+  # ---- Python ai-inference (FastAPI 默认无 /metrics；P0 占位，MVP 阶段加 prometheus-fastapi-instrumentator) ----
+  - job_name: python-services
+    metrics_path: /metrics
+    scrape_interval: 30s
+    static_configs:
+      - targets:
+          - "host.docker.internal:4080"
+        labels:
+          stack: python
+          service: ai-inference
+
+  # ---- 基础设施自身（按需补充 exporter） ----
+  # - job_name: redis
+  #   static_configs: [{ targets: ["redis-exporter:9121"] }]
+  # - job_name: kafka
+  #   static_configs: [{ targets: ["kafka-exporter:9308"] }]

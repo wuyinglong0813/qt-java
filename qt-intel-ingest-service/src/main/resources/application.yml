@@ -1,0 +1,49 @@
+spring:
+  application:
+    name: intel-ingest-service
+  jackson:
+    time-zone: Asia/Shanghai
+  kafka:
+    producer:
+      bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+
+server:
+  port: 3086
+  shutdown: graceful
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+
+logging:
+  pattern:
+    console: "%d{HH:mm:ss.SSS} %-5level [%thread] [tid=%X{traceId:-}] %logger{36} - %msg%n"
+  level:
+    root: INFO
+    com.quantumtrade: DEBUG
+
+qt:
+  intel:
+    clickhouse:
+      url: ${CLICKHOUSE_URL:jdbc:ch://localhost:8123/qt}
+      user: ${CLICKHOUSE_USER:default}
+      password:
+      pool-size: 4
+    data-adapter:
+      base-url: ${DATA_ADAPTER_BASE_URL:http://localhost:4081}
+      connect-timeout-ms: 3000
+      read-timeout-ms: 10000
+    kafka:
+      topic: ${INTEL_KAFKA_TOPIC:intel.events.v1}
+    schedule:
+      enabled: ${INTEL_SCHEDULE_ENABLED:false}
+      cron: "0 0 16 ? * MON-FRI"
+    ingest:
+      # 每只股票拉取新闻条数
+      news-limit: 10
+      # 最大扫描股票数
+      max-symbols: 50

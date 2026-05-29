@@ -1,0 +1,63 @@
+spring:
+  application:
+    name: factor-service
+  jackson:
+    time-zone: Asia/Shanghai
+
+server:
+  port: 3082
+  shutdown: graceful
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+
+logging:
+  pattern:
+    console: "%d{HH:mm:ss.SSS} %-5level [%thread] [tid=%X{traceId:-}] %logger{36} - %msg%n"
+  level:
+    root: INFO
+    com.quantumtrade: DEBUG
+
+quantumtrade:
+  factor-catalog:
+    # 留空时按 FactorCatalogLoader.resolveDefaultCatalogDir 解析（环境变量 / 相对路径回退）
+    dir: ""
+
+qt:
+  factor:
+    clickhouse:
+      url: ${CLICKHOUSE_URL:jdbc:ch://localhost:8123/qt}
+      user: ${CLICKHOUSE_USER:default}
+      password:
+      pool-size: 4
+      batch-size: 500
+    compute:
+      # 默认最大历史窗口；目前最长 MACD 需要 26 + EMA 平滑期，预读 60 给冗余。
+      default-lookback-bars: 60
+      # 批量并发：一次 ingest 至多 30 个 symbol，串行即可；后续可加 Executor。
+      max-parallel-symbols: 1
+    watch:
+      enabled: ${QT_FACTOR_WATCH_ENABLED:false}
+    kafka:
+      bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+      market-bar-topic: ${QT_FACTOR_MARKET_BAR_TOPIC:market.bar.v1}
+      factor-computed-topic: ${QT_FACTOR_COMPUTED_TOPIC:factor.computed.v1}
+      consumer-group: factor-service
+
+spring:
+  kafka:
+    consumer:
+      bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+      group-id: factor-service
+      auto-offset-reset: latest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
+      properties:
+        spring.json.trusted.packages: "com.quantumtrade.factor.adapter.kafka,com.quantumtrade.market.adapter.kafka"
+    producer:
+      bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer

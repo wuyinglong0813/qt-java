@@ -1,0 +1,41 @@
+{
+  "type": "record",
+  "name": "IntelEventV1",
+  "namespace": "com.quantumtrade.contracts.intel.v1",
+  "doc": "情报事件统一消息：公告 / 新闻 / 研报 / 龙虎榜 / 北向 / 社媒。事件可观测时间是 PIT 关键字段，禁止用事件发生时间替代。",
+  "fields": [
+    { "name": "schemaVersion", "type": "int", "default": 1 },
+    { "name": "traceId", "type": "string" },
+    { "name": "eventId", "type": "string", "doc": "全局唯一 id（建议 source + 业务主键 hash），用于幂等去重" },
+    {
+      "name": "category",
+      "type": {
+        "type": "enum",
+        "name": "IntelCategory",
+        "symbols": ["ANNOUNCEMENT", "NEWS", "RESEARCH_REPORT", "DRAGON_TIGER", "NORTHBOUND_FLOW", "MARGIN_TRADING", "INDUSTRY_CHAIN", "SOCIAL_MEDIA", "OTHER"]
+      },
+      "doc": "情报分类，新增类别只能 append；未知归入 OTHER"
+    },
+    { "name": "source", "type": "string", "doc": "数据源名称，如 cninfo / eastmoney / sina_finance" },
+    { "name": "occurEpochMs", "type": ["null", "long"], "default": null, "doc": "事件发生时间（如公告披露时间）" },
+    { "name": "observableEpochMs", "type": "long", "doc": "事件可观测时间（系统能拿到的最早时间），PIT 计算用此字段" },
+    {
+      "name": "relatedSymbols",
+      "type": { "type": "array", "items": "string" },
+      "default": [],
+      "doc": "关联标的列表，可能为空（行业类事件）"
+    },
+    { "name": "title", "type": "string" },
+    { "name": "summary", "type": ["null", "string"], "default": null, "doc": "摘要，长文本走 contentRef" },
+    { "name": "contentRef", "type": ["null", "string"], "default": null, "doc": "原文 MinIO 路径或外部 URL，避免在 Kafka 消息塞超大文本" },
+    { "name": "language", "type": "string", "default": "zh-CN" },
+    {
+      "name": "tags",
+      "type": { "type": "map", "values": "string" },
+      "default": {},
+      "doc": "归一化标签，如 sentiment=positive / event_type=earnings_surprise / score=0.83"
+    },
+    { "name": "dedupHash", "type": "string", "doc": "去重 hash（标题+正文 normalize 后），用于跨源同事件归并" },
+    { "name": "ingestEpochMs", "type": "long" }
+  ]
+}

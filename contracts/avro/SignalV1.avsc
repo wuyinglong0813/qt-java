@@ -1,0 +1,74 @@
+{
+  "type": "record",
+  "name": "SignalV1",
+  "namespace": "com.quantumtrade.contracts.signal.v1",
+  "doc": "辅助研究信号（候选清单）。红线：必须经 risk-service 放行；必须带 disclaimer；禁止使用『推荐/买入/卖出』等指令性词汇。",
+  "fields": [
+    { "name": "schemaVersion", "type": "int", "default": 1 },
+    { "name": "traceId", "type": "string" },
+    { "name": "signalId", "type": "string", "doc": "全局唯一 id" },
+    { "name": "asOfEpochMs", "type": "long", "doc": "信号生成的 PIT 时间戳" },
+    { "name": "symbol", "type": "string" },
+    { "name": "market", "type": { "type": "enum", "name": "Market", "symbols": ["SH", "SZ", "BJ"] } },
+    { "name": "strategyId", "type": "string" },
+    { "name": "strategyVersion", "type": "string" },
+    { "name": "modelId", "type": ["null", "string"], "default": null, "doc": "纯规则策略可为 null" },
+    { "name": "modelVersion", "type": ["null", "string"], "default": null },
+    { "name": "probability", "type": "double", "doc": "上涨概率 [0, 1]" },
+    { "name": "confidence", "type": "double", "doc": "置信度 [0, 1]" },
+    {
+      "name": "horizon",
+      "type": {
+        "type": "enum",
+        "name": "Horizon",
+        "symbols": ["INTRADAY", "T1", "T3", "T5", "T10", "T20"]
+      },
+      "doc": "建议持仓时间窗，T1 = 次日"
+    },
+    {
+      "name": "topContributions",
+      "type": {
+        "type": "array",
+        "items": {
+          "type": "record",
+          "name": "FactorContribution",
+          "fields": [
+            { "name": "factorId", "type": "string" },
+            { "name": "factorVersion", "type": "string" },
+            { "name": "contribution", "type": "double", "doc": "贡献度 [-1, 1]，正推升 / 负压制" },
+            { "name": "humanReadable", "type": ["null", "string"], "default": null, "doc": "人话解释，如『20 日动量显著高于行业均值』" }
+          ]
+        }
+      },
+      "default": [],
+      "doc": "Top-K 因子贡献，默认 K=3，用于解释性"
+    },
+    {
+      "name": "keyIntelRefs",
+      "type": { "type": "array", "items": "string" },
+      "default": [],
+      "doc": "关键情报事件 id 列表，关联 IntelEventV1"
+    },
+    {
+      "name": "riskNotes",
+      "type": { "type": "array", "items": "string" },
+      "default": [],
+      "doc": "风险提示要点，由 risk-service 注入"
+    },
+    {
+      "name": "riskLevel",
+      "type": {
+        "type": "enum",
+        "name": "RiskLevel",
+        "symbols": ["LOW", "MEDIUM", "HIGH", "EXTREME"]
+      },
+      "default": "MEDIUM"
+    },
+    {
+      "name": "disclaimer",
+      "type": "string",
+      "doc": "免责声明，非空。建议常量：『本信号为辅助研究输出，不构成投资建议，决策与风险由使用者自行承担。』"
+    },
+    { "name": "generatedEpochMs", "type": "long" }
+  ]
+}

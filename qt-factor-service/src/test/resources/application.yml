@@ -1,0 +1,31 @@
+spring:
+  application:
+    name: factor-service
+  # 集成测试不需要 SQL 脚本初始化，禁用避免初始化失败影响测试
+  sql:
+    init:
+      mode: never
+
+server:
+  port: 0
+
+quantumtrade:
+  factor-catalog:
+    # 测试时使用 reactor 根目录下的真实 factor-catalog/factors，路径相对 IDE/mvn 工作目录（模块根）
+    dir: ../factor-catalog/factors
+
+qt:
+  factor:
+    clickhouse:
+      # 测试时 ClickHouse 可能未启动；这里给一个合法 URL 让 HikariConfig.validate 通过。
+      # 真实查询不会发生（集成测试只验上下文加载 + 因子注册）；如需要测库连接，请单独跑 docker compose。
+      url: jdbc:ch://localhost:8123/qt
+      user: default
+      password:
+      pool-size: 2
+      batch-size: 100
+    compute:
+      default-lookback-bars: 60
+      max-parallel-symbols: 1
+    kafka:
+      enabled: false

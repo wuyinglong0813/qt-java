@@ -1,0 +1,78 @@
+syntax = "proto3";
+
+package com.quantumtrade.contracts.inference.v1;
+
+option java_multiple_files = true;
+option java_package = "com.quantumtrade.contracts.inference.v1";
+option java_outer_classname = "InferenceProto";
+
+// AI 推理服务（Java strategy-service → Python ai-inference-service）
+// 红线：模型不可用时 Java 端必须走规则兜底；本服务超时建议 200ms，整体调用预算 500ms。
+
+service InferenceService {
+  // 健康检查
+  rpc Health(HealthRequest) returns (HealthResponse);
+
+  // 批量预测：输入一组标的的因子向量，输出每个标的的上涨概率与解释
+  rpc Predict(PredictRequest) returns (PredictResponse);
+}
+
+message HealthRequest {
+  string trace_id = 1;
+}
+
+message HealthResponse {
+  int32 schema_version = 1;          // 固定 1
+  string trace_id = 2;
+  string status = 3;                  // UP / DOWN / DEGRADED
+  string model_id = 4;                // 当前装载的模型 id
+  string model_version = 5;           // 模型版本号
+  int64 loaded_at_epoch_ms = 6;
+}
+
+message PredictRequest {
+  int32 schema_version = 1;           // 固定 1
+  string trace_id = 2;
+  string model_id = 3;                // 显式指定模型，便于灰度
+  string model_version = 4;           // 显式指定版本，避免漂移
+  int64 as_of_epoch_ms = 5;           // PIT 时间戳，禁止读取此时间之后的数据
+  repeated FactorVector items = 6;
+}
+
+message FactorVector {
+  string symbol = 1;                  // 6 位股票代码（不含市场前缀），如 600519
+  string market = 2;                  // SH / SZ / BJ
+  // 因子键值对：key = factor_id@version（如 mom_20d_return@1.0.0），value = 因子值
+  // 缺失因子按 catalog 中 null_policy 处理，调用方不要自行填默认值。
+  map<string, double> factors = 3;
+}
+
+message PredictResponse {
+  int32 schema_version = 1;
+  string trace_id = 2;
+  string model_id = 3;
+  string model_version = 4;
+  repeated PredictItem items = 5;
+  // 推理耗时（毫秒），用于上游降级判断
+  int32 inference_latency_ms = 6;
+  // 是否走了规则兜底（true 表示模型不可用、调用方需弱化置信度）
+  bool degraded = 7;
+}
+
+message PredictItem {
+  string symbol = 1;
+  string market = 2;
+  // 次日上涨概率 [0, 1]
+  double probability = 3;
+  // 模型置信度 [0, 1]，与 probability 不同：probability 是预测值，confidence 是模型对该预测的置信
+  double confidence = 4;
+  // Top-K 因子贡献度（SHAP / 特征重要性），用于解释
+  repeated FactorContribution contributions = 5;
+}
+
+message FactorContribution {
+  string factor_id = 1;
+  string factor_version = 2;
+  // 贡献度（已归一化到 [-1, 1]，正数推升、负数压制）
+  double contribution = 3;
+}

@@ -1,0 +1,190 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://quantumtrade.com/schemas/factor/v1",
+  "title": "Factor Metadata",
+  "description": "因子元数据定义。schema 演进只能 append 字段，不允许删除、重命名、改语义。",
+  "type": "object",
+  "required": [
+    "id",
+    "version",
+    "category",
+    "description",
+    "owner",
+    "status",
+    "inputs",
+    "window",
+    "refresh_freq",
+    "compute_cost",
+    "pit_safe",
+    "null_policy",
+    "economic_logic",
+    "created_at",
+    "updated_at"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]{2,63}$",
+      "description": "蛇形命名，全局唯一"
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$",
+      "description": "语义化版本"
+    },
+    "category": {
+      "type": "string",
+      "enum": [
+        "price_volume",
+        "technical",
+        "fundamental",
+        "money_flow",
+        "sentiment",
+        "event",
+        "alternative"
+      ]
+    },
+    "description": {
+      "type": "string",
+      "minLength": 10
+    },
+    "owner": {
+      "type": "string",
+      "minLength": 1
+    },
+    "status": {
+      "type": "string",
+      "enum": ["draft", "shadow", "gray", "online", "deprecated"]
+    },
+    "inputs": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "data_sources": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "数据源列表，如 market.daily_bar / intel.news"
+        },
+        "fields": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "依赖的字段列表"
+        },
+        "depends_on": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["factor_id", "version"],
+            "additionalProperties": false,
+            "properties": {
+              "factor_id": { "type": "string" },
+              "version": { "type": "string" }
+            }
+          },
+          "default": [],
+          "description": "依赖的上游因子"
+        }
+      },
+      "required": ["data_sources"]
+    },
+    "window": {
+      "type": "string",
+      "pattern": "^[0-9]+(tick|s|m|h|d|w|mo)$",
+      "description": "计算窗口，如 20d / 60m / 5tick"
+    },
+    "refresh_freq": {
+      "type": "string",
+      "enum": ["tick", "1m", "5m", "15m", "30m", "60m", "daily", "event_driven"]
+    },
+    "compute_cost": {
+      "type": "string",
+      "enum": ["low", "medium", "high"]
+    },
+    "pit_safe": {
+      "type": "boolean"
+    },
+    "null_policy": {
+      "type": "string",
+      "enum": ["drop", "zero", "forward_fill", "median", "industry_median"]
+    },
+    "economic_logic": {
+      "type": "string",
+      "minLength": 30,
+      "description": "金融逻辑说明，必须解释清楚因子为何有效"
+    },
+    "implementation": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "language": { "type": "string", "enum": ["java", "python"] },
+        "class_ref": {
+          "type": "string",
+          "description": "Java 全限定类名 或 Python 模块.类名"
+        }
+      }
+    },
+    "expression": {
+      "type": "string",
+      "minLength": 1,
+      "description": "因子计算表达式（DSL）。如 consecutive_up(3) / roc(close, 5)。当此字段存在时，无需提供 implementation。"
+    },
+    "evaluation": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "回测评估指标，online 状态必填",
+      "properties": {
+        "ic_pearson": { "type": "number" },
+        "ic_spearman": { "type": "number" },
+        "rank_ic": { "type": "number" },
+        "ic_ir": { "type": "number" },
+        "decay_1d": { "type": "number" },
+        "decay_3d": { "type": "number" },
+        "decay_5d": { "type": "number" },
+        "decay_10d": { "type": "number" },
+        "coverage_ratio": { "type": "number", "minimum": 0, "maximum": 1 },
+        "non_null_ratio": { "type": "number", "minimum": 0, "maximum": 1 },
+        "max_correlation_with_existing": { "type": "number" },
+        "evaluation_period": { "type": "string", "description": "评估区间，如 2020-01-01 ~ 2024-12-31" },
+        "report_ref": { "type": "string", "description": "MLflow run id 或 MinIO 路径" }
+      }
+    },
+    "tags": {
+      "type": "array",
+      "items": { "type": "string" },
+      "default": []
+    },
+    "created_at": { "type": "string", "format": "date" },
+    "updated_at": { "type": "string", "format": "date" },
+    "deprecated_at": { "type": "string", "format": "date" }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": { "status": { "const": "online" } }
+      },
+      "then": {
+        "required": ["evaluation"],
+        "anyOf": [
+          { "required": ["implementation"] },
+          { "required": ["expression"] }
+        ],
+        "properties": {
+          "pit_safe": { "const": true }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": { "status": { "const": "deprecated" } }
+      },
+      "then": {
+        "required": ["deprecated_at"]
+      }
+    }
+  ],
+  "anyOf": [
+    { "required": ["implementation"] },
+    { "required": ["expression"] }
+  ]
+}

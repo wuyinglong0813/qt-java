@@ -1,0 +1,22 @@
+spring:
+  application:
+    name: backtest-service
+  sql:
+    init:
+      mode: never
+
+server:
+  port: 0
+
+qt:
+  backtest:
+    factor:
+      base-url: http://localhost:3082
+      connect-timeout-ms: 1000
+      read-timeout-ms: 5000
+    top-k: 5
+    clickhouse:
+      url: jdbc:ch://localhost:8123/qt
+      user: default
+      password:
+      pool-size: 2

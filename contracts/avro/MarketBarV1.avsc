@@ -1,0 +1,29 @@
+{
+  "type": "record",
+  "name": "MarketBarV1",
+  "namespace": "com.quantumtrade.contracts.market.v1",
+  "doc": "A 股 K 线消息。不复权价 + 复权因子分离，禁止默认复权假设。时间戳一律 UTC epoch ms，业务侧再按 Asia/Shanghai 展示。",
+  "fields": [
+    { "name": "schemaVersion", "type": "int", "default": 1, "doc": "schema major 版本，固定 1" },
+    { "name": "traceId", "type": "string", "doc": "全链路追踪 id，跨语言贯穿" },
+    { "name": "symbol", "type": "string", "doc": "6 位股票代码，如 600519" },
+    { "name": "market", "type": { "type": "enum", "name": "Market", "symbols": ["SH", "SZ", "BJ"] }, "doc": "市场枚举，新增市场只能 append" },
+    { "name": "interval", "type": { "type": "enum", "name": "BarInterval", "symbols": ["TICK", "M1", "M5", "M15", "M30", "M60", "DAILY"] }, "doc": "K 线周期" },
+    { "name": "barOpenEpochMs", "type": "long", "doc": "K 线开始时间（UTC epoch ms）" },
+    { "name": "barCloseEpochMs", "type": "long", "doc": "K 线结束时间（UTC epoch ms）" },
+    { "name": "open", "type": { "type": "bytes", "logicalType": "decimal", "precision": 18, "scale": 4 }, "doc": "开盘价，不复权，scale=4" },
+    { "name": "high", "type": { "type": "bytes", "logicalType": "decimal", "precision": 18, "scale": 4 } },
+    { "name": "low", "type": { "type": "bytes", "logicalType": "decimal", "precision": 18, "scale": 4 } },
+    { "name": "close", "type": { "type": "bytes", "logicalType": "decimal", "precision": 18, "scale": 4 } },
+    { "name": "preClose", "type": { "type": "bytes", "logicalType": "decimal", "precision": 18, "scale": 4 }, "doc": "前收盘价，不复权" },
+    { "name": "volume", "type": "long", "doc": "成交量（股）" },
+    { "name": "amount", "type": { "type": "bytes", "logicalType": "decimal", "precision": 20, "scale": 2 }, "doc": "成交额（元），scale=2" },
+    { "name": "adjFactorForward", "type": ["null", { "type": "bytes", "logicalType": "decimal", "precision": 18, "scale": 8 }], "default": null, "doc": "前复权因子，缺失表示不需要复权" },
+    { "name": "adjFactorBackward", "type": ["null", { "type": "bytes", "logicalType": "decimal", "precision": 18, "scale": 8 }], "default": null, "doc": "后复权因子" },
+    { "name": "isSuspended", "type": "boolean", "default": false, "doc": "当时段是否停牌" },
+    { "name": "limitUp", "type": ["null", { "type": "bytes", "logicalType": "decimal", "precision": 18, "scale": 4 }], "default": null, "doc": "当日涨停价" },
+    { "name": "limitDown", "type": ["null", { "type": "bytes", "logicalType": "decimal", "precision": 18, "scale": 4 }], "default": null, "doc": "当日跌停价" },
+    { "name": "source", "type": "string", "doc": "数据源标识，如 akshare / tushare / self_replay" },
+    { "name": "ingestEpochMs", "type": "long", "doc": "入库时间，用于延迟监控" }
+  ]
+}

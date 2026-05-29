@@ -1,0 +1,15 @@
+spring.application.name: web-console-bff
+spring.jackson.time-zone: Asia/Shanghai
+server.port: 3088
+server.shutdown: graceful
+management.endpoints.web.exposure.include: health,info,metrics
+logging.pattern.console: "%d{HH:mm:ss.SSS} %-5level [%thread] [tid=%X{traceId:-}] %logger{36} - %msg%n"
+logging.level.com.quantumtrade: DEBUG
+
+qt.bff:
+  services:
+    signal: ${SIGNAL_SERVICE_URL:http://localhost:3084}
+    factor: ${FACTOR_SERVICE_URL:http://localhost:3082}
+    backtest: ${BACKTEST_SERVICE_URL:http://localhost:3085}
+    market: ${MARKET_SERVICE_URL:http://localhost:3081}
+  cache.ttl-seconds: 30

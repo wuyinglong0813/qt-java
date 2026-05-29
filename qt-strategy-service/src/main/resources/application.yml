@@ -1,0 +1,77 @@
+spring:
+  application:
+    name: strategy-service
+  jackson:
+    time-zone: Asia/Shanghai
+
+server:
+  port: 3084
+  shutdown: graceful
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+
+logging:
+  pattern:
+    console: "%d{HH:mm:ss.SSS} %-5level [%thread] [tid=%X{traceId:-}] %logger{36} - %msg%n"
+  level:
+    root: INFO
+    com.quantumtrade: DEBUG
+
+qt:
+  strategy:
+    mysql:
+      url: ${QT_MYSQL_URL:jdbc:mysql://127.0.0.1:3307/quantumtrade?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Shanghai}
+      user: ${QT_MYSQL_USER:qt}
+      password: ${QT_MYSQL_PASSWORD:qt_pass_dev_only}
+      pool-size: 4
+    factor:
+      base-url: ${FACTOR_SERVICE_BASE_URL:http://localhost:3082}
+      connect-timeout-ms: 3000
+      read-timeout-ms: 15000
+    data-adapter:
+      base-url: ${DATA_ADAPTER_BASE_URL:http://localhost:4081}
+      connect-timeout-ms: 3000
+      read-timeout-ms: 10000
+    inference:
+      enabled: ${QT_AI_INFERENCE_ENABLED:false}
+      base-url: ${AI_INFERENCE_BASE_URL:http://localhost:4080}
+      model-id: lgbm_uplift_v1
+      model-version: "0.1.0"
+      llm-explain-enabled: ${QT_LLM_EXPLAIN_ENABLED:true}
+      connect-timeout-ms: 500
+      read-timeout-ms: 15000
+    generate:
+      mode: ${QT_STRATEGY_GENERATE_MODE:llm}
+      strategy-id: llm_sentiment_v1
+      strategy-version: "1.0.0"
+      horizon: T_PLUS_5
+      top-k: 20
+      min-probability: 0.55
+      max-llm-symbols: 30
+      min-sentiment-score: 0.1
+      news-limit: 5
+      # 规则模式的因子 ID 列表，逗号分隔；"*" 或 "all" 表示自动发现所有因子
+      factor-ids: ${QT_STRATEGY_FACTOR_IDS:mom_20d_return,ma_cross_5_20,rsi14_close}
+      mom-min: 0.01
+      cross-min: 0.0
+      rsi-min: 35.0
+      rsi-max: 65.0
+    kafka:
+      bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+      factor-computed-topic: ${QT_STRATEGY_FACTOR_COMPUTED_TOPIC:factor.computed.v1}
+      consumer-group: strategy-service
+
+spring:
+  kafka:
+    consumer:
+      bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+      group-id: strategy-service
+      auto-offset-reset: latest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
+      properties:
+        spring.json.trusted.packages: "com.quantumtrade.strategy.adapter.kafka,com.quantumtrade.factor.adapter.kafka"
